@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>School Stock Market</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      background-color: #f5f5f5;
+    }
+    header {
+      background: #4caf50;
+      color: white;
+      padding: 1rem;
+      text-align: center;
+    }
+    .stocks {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 1rem;
+      padding: 1rem;
+    }
+    .card {
+      background: white;
+      padding: 1rem;
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+    }
+    .card h3 {
+      margin: 0 0 0.5rem;
+    }
+    .btn {
+      margin: 0.25rem 0.25rem 0 0;
+      padding: 0.4rem 0.7rem;
+      border: none;
+      border-radius: 6px;
+      background: #4caf50;
+      color: white;
+      cursor: pointer;
+    }
+    .btn:hover {
+      background: #43a047;
+    }
+    .settings, .login, .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      justify-content: center;
+      align-items: center;
+    }
+    .modal-content, .settings-content, .login-content {
+      background: white;
+      padding: 2rem;
+      border-radius: 10px;
+      width: 90%;
+      max-width: 400px;
+    }
+    iframe {
+      width: 100%;
+      height: 400px;
+      border: none;
+      margin-top: 1rem;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>📊 School Stock Market</h1>
+  <button class="btn" onclick="openSettings()">⚙️ Settings</button>
+</header>
+
+<section class="stocks" id="stocks"></section>
+
+<section>
+  <iframe id="dematFrame" src=""></iframe>
+</section>
+
+<!-- Login Screen -->
+<div class="login" id="login">
+  <div class="login-content">
+    <h2>Password Required</h2>
+    <input type="password" id="loginPass" placeholder="Enter password" />
+    <button class="btn" onclick="checkLogin()">Enter</button>
+  </div>
+</div>
+
+<!-- Settings Modal -->
+<div class="settings" id="settings">
+  <div class="settings-content">
+    <h2>Settings</h2>
+    <label>API Key:</label><br>
+    <input type="text" id="apiKeyInput" style="width:100%"><br><br>
+    <label>Demat Site URL:</label><br>
+    <input type="text" id="dematInput" style="width:100%"><br><br>
+    <label>Background Color:</label><br>
+    <input type="color" id="bgColorInput"><br><br>
+    <button class="btn" onclick="saveSettings()">Save</button>
+    <button class="btn" onclick="closeSettings()">Close</button>
+  </div>
+</div>
+
+<!-- Stock Details Modal -->
+<div class="modal" id="stockModal">
+  <div class="modal-content">
+    <h2 id="modalTitle"></h2>
+    <pre id="modalData"></pre>
+    <button class="btn" onclick="closeModal()">Close</button>
+  </div>
+</div>
+
+<script>
+  // ====== Password Protection ======
+  const SITE_PASSWORD = "VSE2K25"; // change this
+  const loginDiv = document.getElementById("login");
+  if (!localStorage.getItem("school_logged_in")) {
+    loginDiv.style.display = "flex";
+  }
+  function checkLogin() {
+    const pass = document.getElementById("loginPass").value;
+    if (pass === SITE_PASSWORD) {
+      localStorage.setItem("school_logged_in", "yes");
+      loginDiv.style.display = "none";
+      loadStocks();
+    } else {
+      alert("Wrong password!");
+    }
+  }
+
+  // ====== Settings ======
+  function openSettings() {
+    document.getElementById("settings").style.display = "flex";
+    document.getElementById("apiKeyInput").value = localStorage.getItem("school_api_key") || "";
+    document.getElementById("dematInput").value = localStorage.getItem("school_demat") || "";
+    document.getElementById("bgColorInput").value = localStorage.getItem("school_bg") || "#f5f5f5";
+  }
+  function closeSettings() {
+    document.getElementById("settings").style.display = "none";
+  }
+  function saveSettings() {
+    localStorage.setItem("school_api_key", document.getElementById("apiKeyInput").value.trim());
+    localStorage.setItem("school_demat", document.getElementById("dematInput").value.trim());
+    localStorage.setItem("school_bg", document.getElementById("bgColorInput").value);
+    applySettings();
+    closeSettings();
+  }
+  function applySettings() {
+    const bg = localStorage.getItem("school_bg") || "#f5f5f5";
+    document.body.style.backgroundColor = bg;
+    const demat = localStorage.getItem("school_demat");
+    if (demat) document.getElementById("dematFrame").src = demat;
+  }
+  applySettings();
+
+  // ====== Stock List (change display names as you like) ======
+   const DEFAULT_STOCKS = [
+    { symbol: 'NSE:RELIANCE', displayname:'organising department' },
+    { symbol: 'NSE:TCS', displayName: 'models department' },
+    { symbol: 'NSE:INFY', displayName: 'tech department' },
+    { symbol: 'NSE:HDFCBANK', displayName: 'foodstalls department' },
+    { symbol: 'NSE:ICICIBANK', displayName: 'stalls department' },
+    { symbol: 'NSE:SBIN', displayName: 'games department' },
+    { symbol: 'NSE:AXISBANK', displayName: 'seminar department' },
+    { symbol: 'NSE:LT', displayName: 'financial department' },
+    { symbol: 'NSE:BAJFINANCE', displayName: 'volunteer department' }
+  ];
+ 
+  // ====== Fetch Stock Data ======
+  async function loadStocks() {
+    const apiKey = localStorage.getItem("school_api_key");
+    if (!apiKey) {
+      document.getElementById("stocks").innerHTML = "<p style='padding:1rem'>⚠️ API Key missing! Go to Settings ⚙️</p>";
+      return;
+    }
+
+    const stockDiv = document.getElementById("stocks");
+    stockDiv.innerHTML = "";
+    for (let st of stocks) {
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML = `<h3>${st.name}</h3><p>Loading...</p>
+        <button class="btn" onclick="refreshStock('${st.symbol}', this)">Refresh</button>
+        <button class="btn" onclick="showDetails('${st.symbol}')">Details</button>`;
+      stockDiv.appendChild(card);
+      refreshStock(st.symbol, card.querySelector("p"));
+    }
+  }
+
+  async function refreshStock(symbol, target) {
+    const apiKey = localStorage.getItem("school_api_key");
+    try {
+      const res = await fetch(`https://finnhub.io/api/v1/quote?symbol=${symbol}&token=${apiKey}`);
+      const data = await res.json();
+      if (data.c) {
+        target.innerHTML = `Price: ₹${data.c}<br>High: ₹${data.h}<br>Low: ₹${data.l}`;
+      } else {
+        target.innerHTML = "Error fetching data";
+      }
+    } catch {
+      target.innerHTML = "Error fetching data";
+    }
+  }
+
+  async function showDetails(symbol) {
+    const apiKey = localStorage.getItem("school_api_key");
+    const res = await fetch(`https://finnhub.io/api/v1/quote?symbol=${symbol}&token=${apiKey}`);
+    const data = await res.json();
+    document.getElementById("modalTitle").innerText = symbol;
+    document.getElementById("modalData").innerText = JSON.stringify(data, null, 2);
+    document.getElementById("stockModal").style.display = "flex";
+  }
+  function closeModal() {
+    document.getElementById("stockModal").style.display = "none";
+  }
+
+  // ====== Auto-load if already logged in ======
+  if (localStorage.getItem("school_logged_in")) {
+    loadStocks();
+  }
+</script>
+
+</body>
+</html>
